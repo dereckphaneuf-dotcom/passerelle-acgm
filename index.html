@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACGM — Passerelle Progression</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#262c36;--txt:#e6edf3;--muted:#7d8590;--rouge:#ED1C24;--vert:#3fb950;--ambre:#d29922}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding:26px 20px}
+.wrap{max-width:640px;margin:0 auto}
+.tete{display:flex;align-items:center;gap:11px;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.tete em{font-style:normal;font-size:12px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.lab{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+input{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:2px 12px 2px 12px;color:var(--txt);
+ padding:12px 14px;font:inherit;outline:none}
+input:focus{border-color:var(--rouge);box-shadow:0 0 16px rgba(237,28,36,.22)}
+.gros{font-size:20px;font-weight:700;letter-spacing:1px}
+button{background:var(--rouge);border:0;border-radius:2px 12px 2px 12px;color:#fff;padding:12px 20px;
+ font:700 14px/1 inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.sec{background:#1c222b;border:1px solid var(--line);color:var(--txt);font-weight:600}
+.grp{margin-bottom:20px}
+.note{font-size:12px;color:var(--muted);margin-top:7px}
+.etat{margin:16px 0;font-size:13px}
+.fiche{background:var(--panel);border:1px solid var(--line);border-radius:2px 18px 2px 18px;padding:16px 18px;margin-top:18px}
+.fiche h2{margin:0 0 3px;font-size:17px}
+.fiche .sous{color:var(--muted);font-size:13px;margin-bottom:12px}
+.ln{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid #1c222b;font-size:13px}
+.ln b{color:var(--muted);font-weight:500;min-width:112px}
+.rangee{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+a{color:#ff5c61}
+textarea{width:100%;min-height:150px;background:var(--panel);border:1px solid var(--line);border-radius:2px 14px 2px 14px;
+ color:var(--txt);padding:12px 14px;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;outline:none;resize:vertical}
+textarea:focus{border-color:var(--rouge)}
+.chg{background:var(--panel);border:1px solid var(--line);border-radius:2px 14px 2px 14px;padding:12px 14px;margin-top:10px}
+.chg h3{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:8px}
+.chg .av{color:var(--muted);font-size:11.5px;white-space:pre-wrap;max-height:60px;overflow:hidden;
+ border-left:2px solid #30363d;padding-left:9px;margin:5px 0}
+.chg .ap{font-size:12px;white-space:pre-wrap;max-height:120px;overflow:auto;
+ border-left:2px solid var(--vert);padding-left:9px;margin:5px 0}
+.ecrase{color:var(--ambre);font-size:11px}
+.vide{color:var(--vert);font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="tete">
+    <svg width="30" height="19" viewBox="0 0 48 30" aria-hidden="true"><polygon points="20,28 26,28 44,2 38,2" fill="#ED1C24"/><polygon points="31,2 13,28 19,28 37,2" fill="#ED1C24"/><polygon points="24,2 18,2 0,28 6,28" fill="#ED1C24"/></svg>
+    <em>Passerelle Progression</em>
+  </div>
+
+  <div class="grp">
+    <p class="lab">Ta clé Progression</p>
+    <input id="cle" type="text" spellcheck="false" autocomplete="off" placeholder="colle ta clé ici">
+    <p class="note" id="vuCle">Aucune clé enregistrée.</p>
+  </div>
+
+  <div class="grp">
+    <p class="lab">Numéro de soumission</p>
+    <input id="num" class="gros" type="text" spellcheck="false" autocomplete="off" placeholder="SOU062339">
+    <p class="note">Tape le numéro puis appuie sur Entrée.</p>
+  </div>
+
+  <button id="go">Chercher</button>
+
+  <div class="etat" id="etat"></div>
+  <div id="sortie"></div>
+
+  <div id="renvoi" style="display:none;margin-top:26px;padding-top:20px;border-top:1px solid var(--line)">
+    <p class="lab">Renvoyer dans Progression</p>
+    <p class="note" style="margin:0 0 8px">Dans le Correcteur, clique <b>Tout copier</b> puis reviens ici : la comparaison se fait toute seule. Sinon, colle dans la boîte.</p>
+    <textarea id="colle" spellcheck="false" placeholder="SOMMAIRE&#10;...&#10;&#10;DESCRIPTION&#10;..."></textarea>
+    <button id="prep" class="sec" style="margin-top:10px">Comparer avec la soumission</button>
+    <div id="apercu"></div>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+var $=function(i){return document.getElementById(i);};
+var HOTE="acgm.progressionlive.com";
+var cle=$("cle"), num=$("num"), go=$("go"), etat=$("etat"), sortie=$("sortie");
+var DERNIER=null;
+
+function lire(k,d){ try{ var v=localStorage.getItem("pont."+k); return v===null?d:v; }catch(e){ return d; } }
+function ecrire(k,v){ try{ localStorage.setItem("pont."+k,v); }catch(e){} }
+
+cle.value = lire("cle","");
+function vu(){
+  var n=cle.value.trim().length;
+  $("vuCle").innerHTML = n ? '<span style="color:var(--vert)">Clé enregistrée — '+n+' caractères.</span>'
+                           : "Aucune clé enregistrée.";
+}
+cle.addEventListener("input",function(){ ecrire("cle",cle.value.trim()); vu(); });
+vu();
+
+function dire(t,c){ etat.innerHTML='<span style="color:'+(c||"var(--muted)")+'">'+t+'</span>'; }
+function txt(v){ return (v===undefined||v===null) ? "" : String(v); }
+function esc(s){ return txt(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function chercher(){
+  var k=cle.value.trim(), c=num.value.trim().toUpperCase();
+  if(!k){ dire("Il manque ta clé.","var(--ambre)"); return; }
+  if(!c){ dire("Il manque le numéro.","var(--ambre)"); return; }
+  go.disabled=true; sortie.innerHTML=""; dire("Recherche de "+c+"…");
+  var u="https://"+HOTE+"/server/rest/task/"+encodeURIComponent(c)+"?apiKey="+encodeURIComponent(k);
+  fetch(u,{headers:{Accept:"application/json"}})
+    .then(function(r){
+      if(r.status===401||r.status===403) throw new Error("La clé est refusée.");
+      if(r.status===404) throw new Error("Aucune soumission à ce numéro.");
+      if(!r.ok) throw new Error("Progression a répondu une erreur "+r.status+".");
+      return r.json();
+    })
+    .then(function(j){ DERNIER=j; montrer(j); $("renvoi").style.display=""; $("apercu").innerHTML="";
+      var t=pourCorrecteur(j);
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(t).then(function(){
+          dire("Trouvée et déjà copiée. Va dans le Correcteur, onglet Soumission, et fais Ctrl+V.","var(--vert)");
+          versApp(t);
+        },function(){ dire("Trouvée. Clique « Copier pour le Correcteur ».","var(--vert)"); versApp(t); });
+      } else dire("Trouvée. Clique « Copier pour le Correcteur ».","var(--vert)");
+    })
+    .catch(function(e){ dire(e.message||"Impossible de joindre Progression.","var(--ambre)"); })
+    .then(function(){ go.disabled=false; });
+}
+
+function montrer(j){
+  var p=j.properties||{}, cl=j.client||{}, ad=j.clientAddress||{};
+  var items=(j.itemList&&j.itemList.items)||[];
+  var aCommander=items.filter(function(x){ return /^\s*•/.test(txt(x.label)); });
+  function ligne(l,v){ return v ? '<div class="ln"><b>'+l+'</b><span>'+esc(v)+'</span></div>' : ""; }
+  var h='<div class="fiche">';
+  h+='<h2>'+esc(j.code)+'</h2>';
+  h+='<div class="sous">'+esc(cl.label)+' · '+esc(txt(ad.address)+", "+txt(ad.city))+'</div>';
+  h+=ligne("Sommaire", j.summary);
+  h+=ligne("Zone", p["info.zone"]);
+  h+=ligne("Répartiteur", p["info.dispatcher"]);
+  h+=ligne("Heure du RDV", p["info.heure_rv"]);
+  h+=ligne("Durée", j.duration);
+  h+=ligne("Liste de prix", (j.priceList||{}).label);
+  h+=ligne("Items", items.length+" lignes, dont "+aCommander.length+" à commander");
+  h+=ligne("Pièces jointes", (j.attachments||[]).length+"");
+  h+='<div class="rangee">'
+   + '<button id="cop">Copier pour le Correcteur</button>'
+   + '<button class="sec" id="copJson">Copier le JSON complet</button>'
+   + '</div></div>';
+  sortie.innerHTML=h;
+  $("cop").addEventListener("click",function(){ copier(pourCorrecteur(j), $("cop")); versApp(pourCorrecteur(j)); });
+  $("copJson").addEventListener("click",function(){ copier(JSON.stringify(j,null,1), $("copJson")); });
+}
+
+/* Bloc lisible que le Correcteur saura decouper. */
+function pourCorrecteur(j){
+  var p=j.properties||{}, cl=j.client||{}, ad=j.clientAddress||{}, lo=j.locationAddress||{};
+  var items=(j.itemList&&j.itemList.items)||[];
+  var L=[];
+  function bloc(t,v){ if(txt(v).trim()){ L.push("### "+t); L.push(txt(v).trim()); L.push(""); } }
+  L.push("### CODE"); L.push(txt(j.code)); L.push("");
+  bloc("CLIENT", txt(cl.label)+"\n"+txt(ad.address)+", "+txt(ad.city)+" "+txt(ad.postalCode)
+                 +(ad.phone?"\n"+ad.phone:"")+(ad.email?"\n"+ad.email:""));
+  bloc("EMPLACEMENT", txt(lo.address)+", "+txt(lo.city));
+  bloc("CANEVAS", (j.type||{}).label);
+  bloc("SOMMAIRE", j.summary);
+  bloc("DESCRIPTION", j.description);
+  bloc("NOTES CLIENT", p["info.notes"]);
+  bloc("NOTES POUR LE PLOMBIER", p["info.notes_internes"]);
+  bloc("NOTES BUREAU", p["info.office_note"]);
+  bloc("TERMES FR 1", p["terms.terms_fr1"]);
+  bloc("ZONE", p["info.zone"]);
+  bloc("REPARTITEUR", p["info.dispatcher"]);
+  bloc("HEURE DU RENDEZ-VOUS", p["info.heure_rv"]);
+  bloc("DUREE", j.duration);
+  bloc("LISTE DE PRIX", (j.priceList||{}).label);
+  if(items.length){
+    L.push("### ITEMS DE FACTURE");
+    items.forEach(function(x){
+      L.push(txt(x.quantity)+" x "+txt(x.label)
+        + (x.price!==undefined ? "  ["+txt(x.price)+"$]" : "")
+        + (txt(x.description).trim() ? "  {"+txt(x.description).replace(/\s*\n\s*/g," ; ")+"}" : ""));
+    });
+    L.push("");
+  }
+  return L.join("\n");
+}
+
+function copier(t, btn){
+  var fini=function(ok){
+    var av=btn.textContent;
+    btn.textContent = ok ? "Copié" : "Copie refusée";
+    setTimeout(function(){ btn.textContent=av; },1600);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){fini(true);},function(){ vieux(t,fini); });
+  } else vieux(t,fini);
+}
+function vieux(t,fini){
+  var z=document.createElement("textarea");
+  z.value=t; z.style.position="fixed"; z.style.opacity="0";
+  document.body.appendChild(z); z.select();
+  var ok=false; try{ ok=document.execCommand("copy"); }catch(e){}
+  document.body.removeChild(z); fini(ok);
+}
+
+
+/* ============ renvoi dans Progression ============ */
+var CHAMPS = [
+  {t:"SOMMAIRE",                     cle:"summary"},
+  {t:"DESCRIPTION",                  cle:"description"},
+  {t:"NOTES CLIENT",                 cle:"P:info.notes"},
+  {t:"NOTES POUR LE PLOMBIER",       cle:"P:info.notes_internes"},
+  {t:"TERMES ET CONDITIONS (FR) 1",  cle:"P:terms.terms_fr1"}
+];
+function nrm(t){ return txt(t).toUpperCase()
+  .replace(/[ÀÂÄ]/g,"A").replace(/[ÉÈÊË]/g,"E").replace(/[ÎÏ]/g,"I").replace(/[ÔÖ]/g,"O").replace(/[ÛÜÙ]/g,"U").replace(/Ç/g,"C")
+  .replace(/[^A-Z0-9]+/g," ").trim(); }
+
+function decouper(t){
+  var titres = CHAMPS.map(function(c){ return nrm(c.t); });
+  var o={}, cour=null, buf=[];
+  txt(t).split(/\r?\n/).forEach(function(l){
+    var n=nrm(l), i=titres.indexOf(n);
+    if(i>=0 && n.length>3){ if(cour) o[cour]=buf.join("\n").trim(); cour=CHAMPS[i].cle; buf=[]; }
+    else if(cour) buf.push(l);
+  });
+  if(cour) o[cour]=buf.join("\n").trim();
+  return o;
+}
+function valAct(cle){
+  if(!DERNIER) return "";
+  if(cle.indexOf("P:")===0) return txt((DERNIER.properties||{})[cle.slice(2)]);
+  return txt(DERNIER[cle]);
+}
+function coupe(t,n){ t=txt(t); return t.length>n ? t.slice(0,n)+"…" : t; }
+
+var ENVOI=null;
+function preparer(){
+  if(!DERNIER){ dire("Charge d'abord une soumission.","var(--ambre)"); return; }
+  var o=decouper($("colle").value);
+  var cles=Object.keys(o).filter(function(k){ return o[k]; });
+  if(!cles.length){
+    $("apercu").innerHTML='<p class="note" style="color:var(--ambre)">Je ne reconnais aucun titre de champ. Utilise le bouton « Tout copier » du Correcteur, qui écrit SOMMAIRE, DESCRIPTION, etc. au-dessus de chaque bloc.</p>';
+    return;
+  }
+  ENVOI=o;
+  var h="", n=0, ecr=0;
+  CHAMPS.forEach(function(c){
+    if(!o[c.cle]) return;
+    n++;
+    var av=valAct(c.cle), plein=!!av.trim(), id="ch_"+n;
+    if(plein) ecr++;
+    h+='<div class="chg"><h3><input type="checkbox" id="'+id+'" data-k="'+c.cle+'" checked>'
+     + '<label for="'+id+'">'+c.t+'</label>'
+     + (plein ? '<span class="ecrase">remplace du texte existant</span>' : '<span class="vide">champ vide</span>')
+     + '</h3>';
+    if(plein) h+='<div class="av">'+esc(coupe(av,260))+'</div>';
+    h+='<div class="ap">'+esc(coupe(o[c.cle],900))+'</div></div>';
+  });
+  h+='<p class="note" style="margin-top:12px">'+n+' champ'+(n>1?"s":"")+' à écrire'
+   + (ecr ? ', dont '+ecr+' qui '+(ecr>1?"remplacent":"remplace")+' du texte déjà en place.' : '.')
+   + ' Décoche ce que tu veux garder tel quel.</p>'
+   + '<button id="ecrire" style="width:100%;margin-top:10px">Écrire dans '+esc(DERNIER.code)+'</button>'
+   + '<div class="etat" id="etatE"></div>';
+  $("apercu").innerHTML=h;
+  $("ecrire").addEventListener("click",ecrireProg);
+}
+
+function ecrireProg(){
+  var k=cle.value.trim(), corps={}, props={}, n=0;
+  Array.prototype.forEach.call($("apercu").querySelectorAll("input[type=checkbox]"),function(c){
+    if(!c.checked) return;
+    var key=c.dataset.k, v=ENVOI[key]; n++;
+    if(key.indexOf("P:")===0) props[key.slice(2)]=v; else corps[key]=v;
+  });
+  if(!n){ $("etatE").innerHTML='<span style="color:var(--ambre)">Rien n\'est coché.</span>'; return; }
+  if(Object.keys(props).length) corps.properties=props;
+  var b=$("ecrire"); b.disabled=true; b.textContent="Écriture…";
+  var u="https://"+HOTE+"/server/rest/task/"+encodeURIComponent(DERNIER.code)+"/update?apiKey="+encodeURIComponent(k);
+  function tente(ct){
+    return fetch(u,{method:"POST",headers:{"Content-Type":ct,"Accept":"application/json"},body:JSON.stringify(corps)});
+  }
+  tente("application/json").catch(function(){ return tente("text/plain;charset=UTF-8"); })
+   .then(function(r){
+      if(r.status===401||r.status===403) throw new Error("Ta clé n'a pas le droit de modifier les tâches (TX.update).");
+      if(!r.ok) return r.text().then(function(t){ throw new Error("Progression a refusé ("+r.status+"). "+coupe(t,160)); });
+      $("etatE").innerHTML='<span style="color:var(--vert)">Écrit dans '+esc(DERNIER.code)+'. Rafraîchis la tâche dans Progression.</span>';
+      b.textContent="Écrit";
+      if(MODE.envoi) setTimeout(function(){ try{ window.close(); }catch(e){} },1400);
+   })
+   .catch(function(e){
+      $("etatE").innerHTML='<span style="color:var(--ambre)">'+esc(e.message||"Écriture impossible.")+'</span>';
+      b.disabled=false; b.textContent="Réessayer";
+   });
+}
+$("prep").addEventListener("click",preparer);
+
+
+/* Au retour sur cette fenetre, on regarde si le Correcteur a laisse sa copie. */
+var DEJA="";
+function auRetour(){
+  if(!DERNIER || !(navigator.clipboard && navigator.clipboard.readText)) return;
+  navigator.clipboard.readText().then(function(t){
+    if(!t || t===DEJA) return;
+    if(!/^\s*SOMMAIRE\s*$/m.test(t) || !/^\s*DESCRIPTION\s*$/m.test(t)) return;
+    DEJA=t; $("colle").value=t; preparer();
+    var a=$("apercu"); if(a && a.scrollIntoView) a.scrollIntoView({behavior:"smooth",block:"start"});
+  },function(){});
+}
+window.addEventListener("focus",auRetour);
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) auRetour(); });
+
+
+/* ===== pilotage par l'application ===== */
+var MODE=(function(){
+  var q=new URLSearchParams(location.search);
+  return { code:(q.get("code")||"").toUpperCase(), envoi:q.get("envoi")==="1" };
+})();
+/* Remet la soumission a l'application qui a ouvert cette fenetre, puis se ferme. */
+function versApp(t){
+  if(MODE.envoi) return;
+  var remis=false;
+  try{ if(window.opener && !window.opener.closed){ window.opener.postMessage({type:"acgm-passerelle",texte:t},"*"); remis=true; } }catch(e){}
+  if(remis || window.opener!==undefined && history.length<=2)
+    setTimeout(function(){ try{ window.close(); }catch(e){} },900);
+}
+/* L'application peut aussi envoyer le texte a ecrire. */
+window.addEventListener("message",function(ev){
+  var d=ev.data;
+  if(d && d.type==="acgm-envoi" && typeof d.texte==="string"){ DEJA=d.texte; $("colle").value=d.texte; if(DERNIER) preparer(); }
+});
+(function(){
+  if(!MODE.code) return;
+  num.value=MODE.code;
+  if(cle.value.trim()) chercher();
+  if(MODE.envoi){
+    var att=setInterval(function(){
+      if(!DERNIER) return; clearInterval(att);
+      if($("colle").value.trim()) preparer(); else auRetour();
+      try{ if(window.opener) window.opener.postMessage({type:"acgm-pret"},"*"); }catch(e){}
+    },300);
+  }
+})();
+
+go.addEventListener("click",chercher);
+num.addEventListener("keydown",function(e){ if(e.key==="Enter") chercher(); });
+</script>
+</body>
+</html>
