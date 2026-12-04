@@ -322,8 +322,13 @@ function versApp(t){
   if(MODE.envoi) return;
   var remis=false;
   try{ if(window.opener && !window.opener.closed){ window.opener.postMessage({type:"acgm-passerelle",texte:t},"*"); remis=true; } }catch(e){}
-  if(remis || window.opener!==undefined && history.length<=2)
-    setTimeout(function(){ try{ window.close(); }catch(e){} },900);
+  var n=4;
+  function decompte(){
+    dire("Soumission trouvée et copiée. Retourne au Correcteur et fais Ctrl+V dans la boîte. Cette fenêtre se ferme dans "+n+" s.","var(--vert)");
+    if(n--<=0){ try{ window.close(); }catch(e){} return; }
+    setTimeout(decompte,1000);
+  }
+  setTimeout(decompte,150);
 }
 /* L'application peut aussi envoyer le texte a ecrire. */
 window.addEventListener("message",function(ev){
