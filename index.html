@@ -118,7 +118,7 @@ function chercher(){
       var t=pourCorrecteur(j);
       if(navigator.clipboard && navigator.clipboard.writeText){
         navigator.clipboard.writeText(t).then(function(){
-          dire("Trouvée et déjà copiée. Va dans le Correcteur, onglet Soumission, et fais Ctrl+V.","var(--vert)");
+          dire("Trouvée et copiée. Retourne au Correcteur : il la reprend tout seul, sinon fais Ctrl+V dans la boîte. Tu peux fermer cet onglet.","var(--vert)");
           versApp(t);
         },function(){ dire("Trouvée. Clique « Copier pour le Correcteur ».","var(--vert)"); versApp(t); });
       } else dire("Trouvée. Clique « Copier pour le Correcteur ».","var(--vert)");
